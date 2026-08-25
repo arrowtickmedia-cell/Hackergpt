@@ -1,6 +1,5 @@
 import { Message } from '@/types/chat';
 import { OpenAIError } from '@/pages/api/openaistream';
-
 import { OpenAIEmbeddings } from 'langchain/embeddings/openai';
 import {
   ParsedEvent,
@@ -36,6 +35,7 @@ export function replaceWordsInLastUserMessage(
   }
 }
 
+
 export const HackerGPTStream = async (
   messages: Message[],
   modelTemperature: number,
@@ -54,7 +54,6 @@ export const HackerGPTStream = async (
     'X-Title': 'HackerGPT',
     'Content-Type': 'application/json',
   };
-
   let cleanedMessages = [];
   const MESSAGE_USAGE_CAP_WARNING = "Hold On! You've Hit Your Usage Cap.";
 
@@ -428,15 +427,16 @@ export const HackerGPTStream = async (
       role: msg.role,
       content: msg.content,
     })),
+    tool_choice: 'auto',
     max_tokens: maxTokens,
     n: 1,
     stream: enableStream,
     temperature: modelTemperature,
   };
 
-  const res = await fetch(openAIUrl, {
+  const res = await fetch(openRouterUrl, {
     method: 'POST',
-    headers: openAIHeaders,
+    headers: openRouterHeaders,
     body: JSON.stringify(requestBody),
   });
 

@@ -47,6 +47,26 @@ export const ChatMessage: FC<Props> = memo(
     const [isTyping, setIsTyping] = useState<boolean>(false);
     const [messageContent, setMessageContent] = useState(message.content);
     const [messagedCopied, setMessageCopied] = useState(false);
+    const [approvalLoading, setApprovalLoading] = useState(false);
+
+    const handleApproval = async (action: 'approve' | 'cancel') => {
+      if (!message.approvalToken) return;
+      setApprovalLoading(true);
+      try {
+        const response = await fetch('/api/terminal-approval', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action,
+            token: message.approvalToken,
+          }),
+        });
+        const data = await response.json();
+        console.log(data);
+      } finally {
+        setApprovalLoading(false);
+      }
+    };
 
     const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -150,6 +170,32 @@ export const ChatMessage: FC<Props> = memo(
           </div>
 
           <div className="prose mt-[-2px] w-full dark:prose-invert">
+              {message.approvalRequired && message.approvalToken && (
+                <div className="mb-4 rounded-md border p-4">
+                  <div className="mb-3 font-medium">
+                    Approval required
+                  </div>
+                  <div className="mb-3 text-sm">
+                    {message.approvalCommand || 'Terminal action'}
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => handleApproval('approve')}
+                      disabled={approvalLoading}
+                      className="rounded-md bg-green-600 px-4 py-2 text-white disabled:opacity-50"
+                    >
+                      {approvalLoading ? 'Processing...' : 'Approve'}
+                    </button>
+                    <button
+                      onClick={() => handleApproval('cancel')}
+                      disabled={approvalLoading}
+                      className="rounded-md border px-4 py-2 disabled:opacity-50"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
             {message.role === 'user' ? (
               <div className="flex w-full">
                 {isEditing ? (

@@ -174,11 +174,6 @@ export const Chat = memo(({ stopConversationRef }: Props) => {
           return;
         }
         const data = response.body;
-        if (!data) {
-          homeDispatch({ field: 'loading', value: false });
-          homeDispatch({ field: 'messageIsStreaming', value: false });
-          return;
-        }
         if (!plugin) {
           if (updatedConversation.messages.length === 1) {
             const { content } = message;
@@ -190,6 +185,75 @@ export const Chat = memo(({ stopConversationRef }: Props) => {
             };
           }
           homeDispatch({ field: 'loading', value: false });
+          const contentType = response.headers.get('content-type') || '';
+
+          if (contentType.includes('application/json')) {
+            const jsonData = await response.json();
+
+            let assistantContent = '';
+
+            if (jsonData.approvalRequired) {
+              const approvalMessage: Message = {
+                role: 'assistant',
+                content:
+                  jsonData.message ||
+                  'This action requires your approval before execution.',
+                approvalRequired: true,
+                approvalToken: jsonData.approvalToken || jsonData.token,
+                approvalCommand: jsonData.approvalCommand || jsonData.command,
+                approvalArgs: jsonData.approvalArgs || jsonData.args || [],
+              };
+
+              updatedConversation = {
+                ...updatedConversation,
+                messages: [...updatedConversation.messages, approvalMessage],
+              };
+
+              homeDispatch({
+                field: 'selectedConversation',
+                value: updatedConversation,
+              });
+              saveConversation(updatedConversation);
+              homeDispatch({ field: 'messageIsStreaming', value: false });
+              return;
+            }
+
+            if (jsonData.stdout) {
+              assistantContent = jsonData.stdout;
+            } else if (jsonData.stderr) {
+              assistantContent = jsonData.stderr;
+            } else if (jsonData.error) {
+              assistantContent = jsonData.error;
+            } else {
+              assistantContent = JSON.stringify(jsonData, null, 2);
+            }
+
+            updatedConversation = {
+              ...updatedConversation,
+              messages: [
+                ...updatedConversation.messages,
+                {
+                  role: 'assistant',
+                  content: assistantContent,
+                },
+              ],
+            };
+
+            homeDispatch({
+              field: 'selectedConversation',
+              value: updatedConversation,
+            });
+            saveConversation(updatedConversation);
+            homeDispatch({ field: 'messageIsStreaming', value: false });
+            return;
+          }
+
+          const data = response.body;
+          if (!data) {
+            homeDispatch({ field: 'messageIsStreaming', value: false });
+            return;
+          }
+
           const reader = data.getReader();
           const decoder = new TextDecoder();
           let done = false;
@@ -205,6 +269,8 @@ export const Chat = memo(({ stopConversationRef }: Props) => {
             done = doneReading;
             const chunkValue = decoder.decode(value);
             text += chunkValue;
+
+
             if (isFirst) {
               isFirst = false;
               const updatedMessages: Message[] = [
@@ -240,6 +306,8 @@ export const Chat = memo(({ stopConversationRef }: Props) => {
               });
             }
           }
+
+
           saveConversation(updatedConversation);
           const updatedConversations: Conversation[] = conversations.map(
             (conversation) => {

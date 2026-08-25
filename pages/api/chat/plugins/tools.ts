@@ -29,6 +29,10 @@ import {
   isNucleiCommand,
   handleNucleiRequest,
 } from '@/pages/api/chat/plugins/nuclei/nuclei.content';
+import {
+  isTerminalCommand,
+  handleTerminalRequest,
+} from '@/pages/api/chat/plugins/terminal/terminal.content';
 
 import { corsHeaders } from '@/pages/api/chat';
 
@@ -97,6 +101,8 @@ const commandHandlers: CommandHandler = {
   handleAlterxRequest,
   isToolsCommand,
   displayToolsHelpGuide,
+ isTerminalCommand,
+  handleTerminalRequest,
 };
 
 export const toolUrls: ToolUrls = {
@@ -107,6 +113,7 @@ export const toolUrls: ToolUrls = {
   Naabu: 'https://github.com/projectdiscovery/naabu',
   Gau: 'https://github.com/lc/gau',
   Alterx: 'https://github.com/projectdiscovery/alterx',
+   Terminal: '',
 };
 
 type ToolHandlerFunction = (
@@ -133,6 +140,7 @@ export const toolIdToHandlerMapping: ToolIdToHandlerMapping = {
   naabu: handleNaabuRequest,
   gau: handleGauRequest,
   alterx: handleAlterxRequest,
+terminal: handleTerminalRequest,
 };
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
