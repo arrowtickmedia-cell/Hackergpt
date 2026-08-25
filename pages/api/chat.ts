@@ -23,6 +23,13 @@ import {
   isToolsCommand,
   displayToolsHelpGuide,
 } from '@/pages/api/chat/plugins/tools';
+import {
+  isTerminalIntent,
+  getTerminalIntent,
+  handleTerminalRequest,
+} from '@/pages/api/chat/plugins/terminal/terminal.content';
+
+import { handlePhase3TerminalRequest } from './chat/plugins/terminal/terminal.phase3';
 
 export const config = {
   runtime: 'edge',
@@ -193,6 +200,83 @@ const handler = async (req: Request): Promise<Response> => {
     encoding.free();
 
     if (userStatusOk) {
+
+      // Phase 4: route natural-language read-only requests
+      // through the smart terminal planner/executor.
+      const phase3Result = await handlePhase3TerminalRequest(
+        lastMessage.content,
+      );
+
+      if (
+        phase3Result.handled &&
+        phase3Result.plan?.risk === 'read' &&
+        phase3Result.result
+      ) {
+        const result = phase3Result.result;
+
+        return new Response(
+          JSON.stringify({
+            ok: result.ok,
+            terminal: true,
+            smartTerminal: true,
+            tool: result.tool,
+            stdout: result.stdout || '',
+            stderr: result.stderr || '',
+            error: result.error || null,
+          }),
+          {
+            status: result.ok ? 200 : 500,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        );
+      }
+
+    const terminalIntent = await getTerminalIntent(lastMessage.content);
+
+if (terminalIntent?.approvalRequired) {
+  const command = terminalIntent.command;
+  const args = terminalIntent.args || [];
+  const approvalResponse = await fetch(
+    'http://localhost:3000/api/terminal-approval',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'create',
+        command,
+        args,
+      }),
+    },
+  );
+
+  const approvalData = await approvalResponse.json();
+
+  return new Response(
+    JSON.stringify({
+      ok: false,
+      approvalRequired: true,
+      approvalToken: approvalData.token,
+      approvalCommand: approvalData.command,
+      approvalArgs: approvalData.args,
+      message:
+        terminalIntent.message ||
+        'This action requires your approval before execution.',
+    }),
+    {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    },
+  );
+}
+
+if (terminalIntent && !terminalIntent.approvalRequired) {
+  const terminalMessage = {
+    ...lastMessage,
+    content: `/terminal ${terminalIntent.command} ${terminalIntent.args.join(' ')}`,
+  };
+
+  return await handleTerminalRequest(terminalMessage);
+}
       let invokedByToolId = false;
 
       if (lastMessage.content.startsWith('/')) {
@@ -207,11 +291,12 @@ const handler = async (req: Request): Promise<Response> => {
         for (const tool of tools) {
           if (isCommand(tool.toLowerCase(), lastMessage.content)) {
             if (
-              model !== ModelType.GPT4 &&
-              tool.toLowerCase() !== 'tools' &&
-              tool.toLowerCase() !== 'subfinder' &&
-              tool.toLowerCase() !== 'alterx'
-            ) {
+         model !== ModelType.GPT4 &&
+         tool.toLowerCase() !== 'tools' &&
+         tool.toLowerCase() !== 'subfinder' &&
+         tool.toLowerCase() !== 'alterx' &&
+         tool.toLowerCase() !== 'terminal'
+         ) {
               const toolUrl = toolUrls[tool];
               return new Response(
                 `You can access [${tool}](${toolUrl}) only with GPT-4.`,

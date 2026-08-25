@@ -4,6 +4,10 @@ import { ToolID } from '@/types/tool';
 export interface Message {
   role: Role;
   content: string;
+  approvalRequired?: boolean;
+  approvalToken?: string;
+  approvalCommand?: string;
+  approvalArgs?: string[];
   toolId?:
     | ToolID.SUBFINDER
     | ToolID.KATANA
