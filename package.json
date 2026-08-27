@@ -13,7 +13,7 @@
     "@babel/traverse": "^7.23.6",
     "@dqbd/tiktoken": "^1.0.7",
     "@headlessui/react": "^1.7.17",
-    "@heroicons/react": "^1.0.6",
+    "@heroicons/react": "^2.2.0",
     "@tabler/icons-react": "^2.45.0",
     "@upstash/ratelimit": "^0.4.4",
     "@vercel/analytics": "^1.1.1",
